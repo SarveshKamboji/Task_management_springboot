@@ -1,38 +1,37 @@
 name: Commit Check
 
-# Every commit in a pull request must look like:  type(scope): message
-# Examples:  feat(task): add due date   |   fix(user): trim name   |   docs: update README FILE
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+permissions:
+  contents: read
+
 jobs:
   commit-messages:
+    name: Validate commit messages
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout pull request history
+        uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # we need the full history to list the PR's commits
+          fetch-depth: 0
 
       - name: Check commit messages
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?: .{1,72}$'
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?: .+$'
           bad=0
-          # merge commits are skipped, only real commits are checked
-          while IFS=$'\t' read -r sha subject; do
-            if [[ "$subject" =~ $pattern ]]; then
-              echo "OK   ${sha:0:7}  $subject"
+
+          while IFS= read -r subject; do
+            if [[ "$subject" =~ $pattern ]] && [ "${#subject}" -le 72 ]; then
+              echo "OK: $subject"
             else
-              echo "::error::Bad commit message in ${sha:0:7}: \"$subject\""
+              echo "::error::Invalid commit message (must match type(scope): message and be at most 72 characters): $subject"
               bad=1
             fi
-          done < <(git log --no-merges --format='%H%x09%s' "$BASE_SHA..$HEAD_SHA")
+          done < <(git log --no-merges --format='%s' "$BASE_SHA..$HEAD_SHA")
 
-          if [ "$bad" -ne 0 ]; then
-            echo "Commit messages must look like: type(scope): message (max 72 chars)"
-            echo "Allowed types: feat fix docs style refactor perf test build ci chore revert"
-          fi
-          exit $bad
+          exit "$bad"
