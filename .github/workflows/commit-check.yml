@@ -36,11 +36,11 @@ jobs:
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             RANGE="$BASE_SHA...$HEAD_SHA"
-            COMMITS=$(git rev-list "$RANGE")
+            COMMITS=$(git rev-list --no-merges "$RANGE")
           elif [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
-            COMMITS=$(git rev-list "$AFTER_SHA")
+            COMMITS=$(git rev-list --no-merges "$AFTER_SHA")
           else
-            COMMITS=$(git rev-list "$BEFORE_SHA..$AFTER_SHA")
+            COMMITS=$(git rev-list --no-merges "$BEFORE_SHA..$AFTER_SHA")
           fi
 
           if [[ -z "$COMMITS" ]]; then
